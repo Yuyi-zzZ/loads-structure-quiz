@@ -36,13 +36,10 @@
     .btn.danger { color:var(--red); }
     .btn:disabled { opacity:.5; cursor:default; }
     .empty { padding:22px 4px; text-align:center; color:var(--gray); }
-    dialog { width:min(480px,calc(100% - 28px)); max-height:82vh; overflow:auto; padding:20px; border:0; border-radius:12px; color:var(--ink); box-shadow:0 14px 45px #16212d44; }
-    dialog::backdrop { background:#16212d99; }
-    dialog h2 { margin:0 0 12px; font-size:20px; color:var(--blue); }
-    dialog h2.wrong { color:var(--red); }
-    #dialogAnswer { margin:0 0 12px; font-weight:600; }
-    #dialogExplanation { margin:0; white-space:pre-wrap; }
-    .dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin-top:18px; }
+    .explanation-toggle { width:100%; min-height:48px; margin-top:12px; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--blue); text-align:left; cursor:pointer; }
+    .explanation-content { padding:12px 14px; border:1px solid var(--border); border-radius:8px; margin-top:6px; white-space:pre-wrap; }
+    .explanation-content p { margin:0; }
+    .explanation-content p + p { margin-top:8px; }
     details summary { min-height:44px; padding:8px 0; cursor:pointer; font-weight:600; }
     .stats-table { width:100%; border-collapse:collapse; font-size:14px; }
     .stats-table th,.stats-table td { padding:9px 4px; border-top:1px solid var(--border); text-align:left; }
@@ -68,7 +65,6 @@
       <div id="questionArea"></div>
       <div class="row">
         <button id="submit" class="btn primary" type="button" hidden>提交答案</button>
-        <button id="review" class="btn" type="button" hidden>查看解析</button>
         <button id="next" class="btn primary" type="button" hidden>下一题</button>
       </div>
     </section>
@@ -84,10 +80,6 @@
       <p class="muted" style="margin-bottom:0">答对后 24 小时内，新一轮暂不出现这道题；答错后可继续练习。章节正确率从本次更新后的作答开始统计。记录保存在当前浏览器中；重置进度会清除统计和答对记录，错题本仍保留。</p>
     </section>
   </main>
-  <dialog id="dialog" aria-labelledby="dialogTitle">
-    <h2 id="dialogTitle"></h2><p id="dialogAnswer"></p><p id="dialogExplanation"></p>
-    <div class="dialog-actions"><button id="closeDialog" class="btn" type="button">关闭</button><button id="dialogNext" class="btn primary" type="button">下一题</button></div>
-  </dialog>
   <script>
     // 新题目粘贴在 questionBank 数组中。每题 id 必须唯一；answer 从 0 开始计数：A 是 0，B 是 1。
     // 例如：{id: 999, chapter: "第1章", type: "single", question: "题干", options: ["A. 选项", "B. 选项"], answer: [0], explanation: "解析"}
@@ -3223,7 +3215,7 @@
     function newSession(mode, chapter, roundSize = $("roundSize").value) {
       const size = ROUND_SIZES.includes(roundSize) ? roundSize : "20";
       const order = orderCandidates(available(mode, chapter), mode).slice(0,roundLimit(size));
-      state.session = { mode, chapter, roundSize:size, order, index:0, selected:[], answered:false, lastCorrect:null, results:[] };
+      state.session = { mode, chapter, roundSize:size, order, index:0, selected:[], answered:false, lastCorrect:null, explanationOpen:false, results:[] };
       save(); render();
     }
     function current() { return ids.get(state.session?.order?.[state.session.index]); }
@@ -3236,6 +3228,7 @@
       if (!Array.isArray(s.results)) { newSession(s.mode,s.chapter,s.roundSize); return; }
       s.selected = Array.isArray(s.selected) ? s.selected.filter(Number.isInteger) : [];
       s.answered = s.answered === true;
+      s.explanationOpen = typeof s.explanationOpen === "boolean" ? s.explanationOpen : s.answered;
       // 添加新题后继续当前进度，并将新题排入本轮末尾。
       // 保留当前轮已抽到的题和已判题界面；只将新增且已到期的题加入末尾。
       const possible = available(s.mode,s.chapter,false).map(q => String(q.id));
@@ -3245,7 +3238,7 @@
       const added = orderCandidates(available(s.mode,s.chapter).filter(q => !existing.has(String(q.id))),s.mode);
       s.order.push(...added.slice(0,Math.max(0,roundLimit(s.roundSize)-s.order.length)));
       s.index = Math.min(s.index,s.order.length);
-      if (s.index === s.order.length) { s.selected = []; s.answered = false; s.lastCorrect = null; }
+      if (s.index === s.order.length) { s.selected = []; s.answered = false; s.lastCorrect = null; s.explanationOpen = false; }
       save(); render();
     }
     function render() {
@@ -3256,7 +3249,7 @@
       if (chapters.includes(s.chapter)) $("chapter").value = s.chapter;
       $("status").textContent = `本轮 ${total ? Math.min(s.index + 1,total) : 0}/${total} 题 · 已做 ${state.completedIds.length} 题 · 错题本 ${state.wrongIds.length} 题`;
       area.replaceChildren(); renderChapterStats();
-      $("submit").hidden = $("review").hidden = $("next").hidden = true;
+      $("submit").hidden = $("next").hidden = true;
       if (!q) {
         const message = document.createElement("div"); message.className = "empty";
         message.textContent = total ? "本轮已完成。点击“抽取新一轮”继续。" : available(s.mode,s.chapter,false).length ? "当前题目均在答对后的 24 小时间隔内，可稍后再练或重置进度。" : s.mode === "wrong" ? "错题本为空。" : "当前模式没有题目。";
@@ -3287,7 +3280,19 @@
       }
       if (s.answered) {
         const result = document.createElement("div"); result.className = "result" + (s.lastCorrect ? "" : " wrong"); result.textContent = s.lastCorrect ? "回答正确" : "回答错误";
-        area.append(result); $("review").hidden = $("next").hidden = false;
+        const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "explanation-toggle";
+        toggle.setAttribute("aria-controls","explanation-content");
+        const content = document.createElement("div"); content.id = "explanation-content"; content.className = "explanation-content";
+        const answer = document.createElement("p"); answer.textContent = "正确答案：" + q.answer.map(i => String.fromCharCode(65+i)).join("、");
+        const explanation = document.createElement("p"); explanation.textContent = q.explanation || "暂无解析。";
+        content.append(answer,explanation);
+        function updateExplanation() {
+          toggle.textContent = s.explanationOpen ? "收起解析" : "展开解析";
+          toggle.setAttribute("aria-expanded",String(s.explanationOpen));
+          content.hidden = !s.explanationOpen;
+        }
+        toggle.addEventListener("click",() => { s.explanationOpen = !s.explanationOpen; save(); updateExplanation(); });
+        updateExplanation(); area.append(result,toggle,content); $("next").hidden = false;
       }
     }
     function chapterSummary() {
@@ -3327,21 +3332,11 @@
       s.results.push({ id, correct:s.lastCorrect, selected:[...s.selected], at:Date.now() });
       if (s.lastCorrect) state.correctAt[id] = Date.now();
       else { delete state.correctAt[id]; if (!state.wrongIds.includes(id)) state.wrongIds.push(id); }
-      save(); render(); showExplanation();
-    }
-    function showExplanation() {
-      const s = state.session, q = current(); if (!q || !s.answered) return;
-      $("dialogTitle").textContent = s.lastCorrect ? "回答正确" : "回答错误";
-      $("dialogTitle").className = s.lastCorrect ? "" : "wrong";
-      $("dialogAnswer").textContent = "正确答案：" + q.answer.map(i => String.fromCharCode(65+i)).join("、");
-      $("dialogExplanation").textContent = q.explanation || "暂无解析。";
-      $("dialogNext").textContent = s.index + 1 < s.order.length ? "下一题" : "完成本轮";
-      if (!$("dialog").open) $("dialog").showModal();
+      s.explanationOpen = true; save(); render();
     }
     function next() {
-      if ($("dialog").open) $("dialog").close();
       const s = state.session; if (!s.answered) return;
-      s.index++; s.selected = []; s.answered = false; s.lastCorrect = null; save(); render();
+      s.index++; s.selected = []; s.answered = false; s.lastCorrect = null; s.explanationOpen = false; save(); render();
     }
     chapters.forEach(chapter => { const option = document.createElement("option"); option.value = chapter; option.textContent = chapter; $("chapter").append(option); });
     $("mode").addEventListener("change",() => newSession($("mode").value,$("chapter").value));
@@ -3350,9 +3345,6 @@
     $("restart").addEventListener("click",() => newSession($("mode").value,$("chapter").value));
     $("submit").addEventListener("click",judge);
     $("next").addEventListener("click",next);
-    $("review").addEventListener("click",showExplanation);
-    $("closeDialog").addEventListener("click",() => $("dialog").close());
-    $("dialogNext").addEventListener("click",next);
     $("exportReview").addEventListener("click",() => {
       const report = {
         subject:"荷载与结构设计", exportedAt:new Date().toISOString(),
