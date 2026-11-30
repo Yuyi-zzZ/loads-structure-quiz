@@ -1,0 +1,3385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>荷载与结构设计｜刷题</title>
+  <style>
+    :root { color-scheme: light; --blue:#1769bd; --blue-bg:#eaf3fd; --red:#c52c36; --red-bg:#fff0f1; --ink:#16212d; --gray:#596775; --border:#d8e0e8; --surface:#fff; --page:#f5f7f9; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--page); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+    button,select { font:inherit; }
+    button { touch-action:manipulation; }
+    .wrap { max-width:660px; margin:auto; padding:18px 14px calc(28px + env(safe-area-inset-bottom)); }
+    h1 { margin:0 0 16px; font-size:22px; line-height:1.35; }
+    .card { margin:0 0 14px; padding:18px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+    .filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    label { display:block; margin-bottom:5px; color:var(--gray); font-size:14px; }
+    select { width:100%; min-height:48px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--ink); }
+    .muted { color:var(--gray); font-size:14px; }
+    #status { margin:13px 0 0; }
+    .meta { color:var(--gray); font-size:14px; }
+    .prompt { margin:11px 0 18px; font-size:18px; font-weight:650; white-space:pre-wrap; }
+    .options { display:grid; gap:10px; }
+    .option { display:flex; align-items:flex-start; width:100%; min-height:56px; padding:12px 14px; text-align:left; border:1.5px solid var(--border); border-radius:9px; background:#fff; color:var(--ink); cursor:pointer; white-space:pre-wrap; }
+    .option:focus-visible,.btn:focus-visible,select:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+    .option.selected,.option.correct { border-color:var(--blue); background:var(--blue-bg); }
+    .option.incorrect { border-color:var(--red); background:var(--red-bg); }
+    .option:disabled { cursor:default; opacity:1; }
+    .hint { margin:12px 0 0; color:var(--gray); font-size:14px; }
+    .result { margin-top:16px; padding:11px 13px; border-radius:8px; color:var(--blue); background:var(--blue-bg); font-weight:600; }
+    .result.wrong { color:var(--red); background:var(--red-bg); }
+    .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+    .btn { min-height:46px; padding:9px 15px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--ink); cursor:pointer; }
+    .btn.primary { border-color:var(--blue); background:var(--blue); color:#fff; }
+    .btn.danger { color:var(--red); }
+    .btn:disabled { opacity:.5; cursor:default; }
+    .empty { padding:22px 4px; text-align:center; color:var(--gray); }
+    dialog { width:min(480px,calc(100% - 28px)); max-height:82vh; overflow:auto; padding:20px; border:0; border-radius:12px; color:var(--ink); box-shadow:0 14px 45px #16212d44; }
+    dialog::backdrop { background:#16212d99; }
+    dialog h2 { margin:0 0 12px; font-size:20px; color:var(--blue); }
+    dialog h2.wrong { color:var(--red); }
+    #dialogAnswer { margin:0 0 12px; font-weight:600; }
+    #dialogExplanation { margin:0; white-space:pre-wrap; }
+    .dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin-top:18px; }
+    details summary { min-height:44px; padding:8px 0; cursor:pointer; font-weight:600; }
+    .stats-table { width:100%; border-collapse:collapse; font-size:14px; }
+    .stats-table th,.stats-table td { padding:9px 4px; border-top:1px solid var(--border); text-align:left; }
+    .stats-table th:last-child,.stats-table td:last-child { text-align:right; white-space:nowrap; }
+    .stats-table th:nth-child(2),.stats-table td:nth-child(2) { text-align:center; white-space:nowrap; }
+    [hidden] { display:none !important; }
+    @media (max-width:380px) { .filters { grid-template-columns:1fr; } .card { padding:15px; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>荷载与结构设计 · 刷题</h1>
+    <section class="card" aria-label="刷题设置">
+      <div class="filters">
+        <div><label for="mode">刷题模式</label><select id="mode"><option value="all">全部乱序</option><option value="chapter">按章节</option><option value="wrong">仅刷错题本</option></select></div>
+        <div id="chapterField"><label for="chapter">章节</label><select id="chapter"></select></div>
+        <div><label for="roundSize">每轮题数</label><select id="roundSize"><option value="10">10 题</option><option value="20" selected>20 题</option><option value="30">30 题</option><option value="50">50 题</option><option value="all">全部可练习题</option></select></div>
+      </div>
+      <p id="status" class="muted" aria-live="polite"></p>
+      <div class="row"><button id="restart" class="btn" type="button">抽取新一轮</button></div>
+    </section>
+    <section class="card" aria-label="当前题目">
+      <div id="questionArea"></div>
+      <div class="row">
+        <button id="submit" class="btn primary" type="button" hidden>提交答案</button>
+        <button id="review" class="btn" type="button" hidden>查看解析</button>
+        <button id="next" class="btn primary" type="button" hidden>下一题</button>
+      </div>
+    </section>
+    <section class="card" aria-label="章节统计">
+      <details><summary>按章节查看正确率</summary><div id="chapterStats"></div></details>
+    </section>
+    <section class="card" aria-label="记录管理">
+      <div class="row" style="margin-top:0">
+        <button id="exportReview" class="btn" type="button">导出错题与复盘记录</button>
+        <button id="clearWrong" class="btn danger" type="button">清空错题</button>
+        <button id="resetProgress" class="btn danger" type="button">重置进度</button>
+      </div>
+      <p class="muted" style="margin-bottom:0">答对后 24 小时内，新一轮暂不出现这道题；答错后可继续练习。章节正确率从本次更新后的作答开始统计。记录保存在当前浏览器中；重置进度会清除统计和答对记录，错题本仍保留。</p>
+    </section>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle"></h2><p id="dialogAnswer"></p><p id="dialogExplanation"></p>
+    <div class="dialog-actions"><button id="closeDialog" class="btn" type="button">关闭</button><button id="dialogNext" class="btn primary" type="button">下一题</button></div>
+  </dialog>
+  <script>
+    // 新题目粘贴在 questionBank 数组中。每题 id 必须唯一；answer 从 0 开始计数：A 是 0，B 是 1。
+    // 例如：{id: 999, chapter: "第1章", type: "single", question: "题干", options: ["A. 选项", "B. 选项"], answer: [0], explanation: "解析"}
+    const questionBank = [
+  {
+    "id": 101,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "按照课件定义，“作用”是指什么？",
+    "options": [
+      "A. 直接施加在结构上的力",
+      "B. 能使结构产生效应的各种因素",
+      "C. 结构抵抗外力的能力",
+      "D. 结构产生的内力和位移"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：作用包括直接和间接作用；A仅指直接作用，D属于效应。"
+  },
+  {
+    "id": 102,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "下列哪一项属于结构效应？",
+    "options": [
+      "A. 温度变化",
+      "B. 基础沉降",
+      "C. 构件裂缝",
+      "D. 风荷载"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：内力、应力、位移、应变、裂缝均为效应；其余是作用。"
+  },
+  {
+    "id": 103,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "狭义荷载与直接作用的关系是？",
+    "options": [
+      "A. 狭义荷载即直接作用",
+      "B. 狭义荷载即间接作用",
+      "C. 狭义荷载包括全部结构效应",
+      "D. 二者没有关系"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：课件示意图将直接作用对应为狭义荷载。"
+  },
+  {
+    "id": 104,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "温度变化使受约束构件产生应力，它首先属于哪类作用？",
+    "options": [
+      "A. 直接作用",
+      "B. 间接作用",
+      "C. 结构抗力",
+      "D. 结构效应"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：温度变化不是施加的力却能引起效应；应力才是效应。"
+  },
+  {
+    "id": 105,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "判断永久作用与可变作用，课件强调比较什么？",
+    "options": [
+      "A. 荷载是否竖向",
+      "B. 变化相对于平均值能否忽略",
+      "C. 是否产生加速度",
+      "D. 是否有固定位置"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：时间分类看设计基准期内的变化相对平均值是否可忽略。"
+  },
+  {
+    "id": 106,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "按照本章课件的时间分类，水压力被列为哪一类？",
+    "options": [
+      "A. 永久作用",
+      "B. 可变作用",
+      "C. 偶然作用",
+      "D. 动态作用"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第19页将水压力列在永久作用例子中，按此处课件口径作答。"
+  },
+  {
+    "id": 107,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "下列哪一项是课件给出的偶然作用例子？",
+    "options": [
+      "A. 结构自重",
+      "B. 雪荷载",
+      "C. 地震",
+      "D. 固定设备重力"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：偶然作用不一定发生，出现时量值很大且持续较短。"
+  },
+  {
+    "id": 108,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "桥梁上的车辆荷载按空间位置分类属于什么？",
+    "options": [
+      "A. 固定作用",
+      "B. 可动作用",
+      "C. 永久作用",
+      "D. 静态作用"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：车辆在桥梁一定范围内可以改变位置。"
+  },
+  {
+    "id": 109,
+    "chapter": "第1章 荷载类型",
+    "type": "single",
+    "question": "按结构反应分类，判断动态作用的关键是？",
+    "options": [
+      "A. 作用方向变化",
+      "B. 位移可忽略",
+      "C. 产生不可忽略的加速度",
+      "D. 持续超过一年"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：静态与动态作用按结构加速度能否忽略区分。"
+  },
+  {
+    "id": 110,
+    "chapter": "第1章 荷载类型",
+    "type": "multi",
+    "question": "下列哪些是课件列举的间接作用或其典型因素？",
+    "options": [
+      "A. 温度变化",
+      "B. 基础沉降",
+      "C. 车辆施加的重力",
+      "D. 焊接引起的作用"
+    ],
+    "answer": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "解析：间接作用不是施加的力；车辆重力是直接作用。"
+  },
+  {
+    "id": 111,
+    "chapter": "第1章 荷载类型",
+    "type": "multi",
+    "question": "下列对风荷载的表述哪些符合本章课件？",
+    "options": [
+      "A. 按时间为可变作用",
+      "B. 按反应为动态作用",
+      "C. 必为永久作用",
+      "D. 风荷载与位移是同一概念"
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explanation": "解析：风分别列在可变、动态作用中；位移是效应。"
+  },
+  {
+    "id": 112,
+    "chapter": "第1章 荷载类型",
+    "type": "multi",
+    "question": "下列哪些因素被课件列为可变作用？",
+    "options": [
+      "A. 车辆重力",
+      "B. 人员及设备重力",
+      "C. 雪荷载",
+      "D. 结构自重"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：前三项变化不可忽略；结构自重为永久作用。"
+  },
+  {
+    "id": 201,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "材料重度γ、按设计尺寸确定体积V时，构件重量Gb为？",
+    "options": [
+      "A. γ/V",
+      "B. γV",
+      "C. V/γ",
+      "D. γ+V"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第2页按重度乘体积求重量，单位kN。"
+  },
+  {
+    "id": 202,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "计算地下水位以下土的竖向有效自重应力采用哪种重度？",
+    "options": [
+      "A. 天然重度γ",
+      "B. 水的重度γw",
+      "C. 有效重度γ′=γ−γw",
+      "D. 天然重度加水重度"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第7—8页要求地下水位以下使用有效重度。"
+  },
+  {
+    "id": 203,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "课件计算土的自重应力时一般取水的重度为？",
+    "options": [
+      "A. 1 kN/m³",
+      "B. 5 kN/m³",
+      "C. 10 kN/m³",
+      "D. 20 kN/m³"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第8页给出γw一般取10 kN/m³。"
+  },
+  {
+    "id": 204,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "地下水位以下土层天然重度19 kN/m³，按课件取γw=10，其有效重度为？",
+    "options": [
+      "A. 9 kN/m³",
+      "B. 10 kN/m³",
+      "C. 19 kN/m³",
+      "D. 29 kN/m³"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：γ′=19−10=9 kN/m³。"
+  },
+  {
+    "id": 205,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "基本雪压对应的测量或统计场地是？",
+    "options": [
+      "A. 任意屋面",
+      "B. 当地空旷平坦地面",
+      "C. 低跨屋面",
+      "D. 山区背风坡"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第14页定义基本雪压对应当地空旷平坦地面。"
+  },
+  {
+    "id": 206,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "雪重度为γ、雪深为d时雪压S为？",
+    "options": [
+      "A. γ/d",
+      "B. d/γ",
+      "C. γd",
+      "D. γ+d"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第14页给出雪压为雪重度乘雪深。"
+  },
+  {
+    "id": 207,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "为什么课件说基本雪压最好直接量测？",
+    "options": [
+      "A. 最大雪深与最大重度未必同时出现",
+      "B. 屋面坡度总为零",
+      "C. 屋面与地面雪压恒等",
+      "D. 雪重度不变"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第16页指出两个最大值未必同期出现。"
+  },
+  {
+    "id": 208,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "高低跨屋面受风吹雪影响，低屋面可能出现？",
+    "options": [
+      "A. 雪压为零",
+      "B. 局部较大漂积荷载",
+      "C. 雪压严格均匀",
+      "D. 雪压必小于邻近地面"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第19页说明低屋面可能局部堆雪。"
+  },
+  {
+    "id": 209,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "课件第23页表中屋面坡度α≥60°时积雪分布系数μr为？",
+    "options": [
+      "A. 1.0",
+      "B. 0.55",
+      "C. 0.25",
+      "D. 0"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": "解析：表中α≥60°对应μr=0。"
+  },
+  {
+    "id": 210,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "按课件公路桥涵汽车荷载等级，三级公路采用？",
+    "options": [
+      "A. 公路－I级",
+      "B. 公路－II级",
+      "C. 两级同时取最大",
+      "D. 不考虑汽车荷载"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第25页表中三级、四级公路采用II级。"
+  },
+  {
+    "id": 211,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "桥梁结构整体计算采用哪种汽车荷载？",
+    "options": [
+      "A. 车辆荷载",
+      "B. 车道荷载",
+      "C. 单个车轮荷载",
+      "D. 撞击荷载"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第25页整体计算用车道荷载，局部加载用车辆荷载。"
+  },
+  {
+    "id": 212,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "公路－I级车道荷载均布标准值qk为？",
+    "options": [
+      "A. 7.875 kN/m",
+      "B. 10.5 kN/m",
+      "C. 270 kN/m",
+      "D. 360 kN/m"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第28页qk=10.5 kN/m；270、360 kN是Pk分段值。"
+  },
+  {
+    "id": 213,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "计算公路－I级车道荷载的剪力效应时，Pk乘以？",
+    "options": [
+      "A. 0.75",
+      "B. 1.0",
+      "C. 1.2",
+      "D. 1.5"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第28页要求集中荷载标准值乘1.2。"
+  },
+  {
+    "id": 214,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "公路－II级车道荷载qk、Pk分别为I级的？",
+    "options": [
+      "A. 0.50倍",
+      "B. 0.75倍",
+      "C. 1.00倍",
+      "D. 1.20倍"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第28页两项均取I级的0.75倍。"
+  },
+  {
+    "id": 215,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "课件表中中国住宅楼面均布活荷载为？",
+    "options": [
+      "A. 1.5 kN/m²",
+      "B. 2.0 kN/m²",
+      "C. 2.5 kN/m²",
+      "D. 3.5 kN/m²"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第35页住宅为2.0，教室2.5，商店3.5 kN/m²。"
+  },
+  {
+    "id": 216,
+    "chapter": "第2章 重力",
+    "type": "single",
+    "question": "楼面活荷载作用面积增大时可考虑折减，主要因为？",
+    "options": [
+      "A. 材料重度减小",
+      "B. 大面积实际平摊活载一般较小",
+      "C. 人员同时离开",
+      "D. 活载变恒载"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第36页从面积平均解释楼面活荷载折减。"
+  },
+  {
+    "id": 217,
+    "chapter": "第2章 重力",
+    "type": "multi",
+    "question": "屋面雪压受哪些课件列出的因素影响？",
+    "options": [
+      "A. 风",
+      "B. 屋面形式",
+      "C. 屋面散热",
+      "D. 与基本雪压及屋面条件无关"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第18页列出前三项。"
+  },
+  {
+    "id": 218,
+    "chapter": "第2章 重力",
+    "type": "multi",
+    "question": "风对屋面积雪漂积作用，哪些说法正确？",
+    "options": [
+      "A. 敞风平屋面可少于邻近地面",
+      "B. 低跨屋面可局部堆雪",
+      "C. 屋谷可比屋脊积雪多",
+      "D. 背风面必比迎风面少"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第19—20页列前三种，背风面积雪可能更多。"
+  },
+  {
+    "id": 219,
+    "chapter": "第2章 重力",
+    "type": "multi",
+    "question": "按第25页哪些计算采用车辆荷载？",
+    "options": [
+      "A. 桥梁整体计算",
+      "B. 桥梁局部加载",
+      "C. 涵洞计算",
+      "D. 桥台和挡土墙压力计算"
+    ],
+    "answer": [
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：整体计算用车道荷载。"
+  },
+  {
+    "id": 220,
+    "chapter": "第2章 重力",
+    "type": "multi",
+    "question": "关于公路－I级车道荷载Pk，哪些说法正确？",
+    "options": [
+      "A. 跨径≤5 m为270 kN",
+      "B. 跨径≥50 m为360 kN",
+      "C. 5至50 m之间按跨径公式",
+      "D. 任意跨径均为10.5 kN"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第28页Pk分段取值；10.5 kN/m是qk。"
+  },
+  {
+    "id": 221,
+    "chapter": "第2章 重力",
+    "type": "multi",
+    "question": "关于桥梁汽车荷载折减，哪些符合课件？",
+    "options": [
+      "A. 多车道考虑同时最大荷载概率",
+      "B. 多车道效应不得小于两车道效应",
+      "C. 跨径大于150 m考虑纵向折减",
+      "D. 连续结构按最小跨径折减"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第29—31页；多跨连续结构按最大计算跨径。"
+  },
+  {
+    "id": 222,
+    "chapter": "第2章 重力",
+    "type": "multi",
+    "question": "哪些属于课件所述楼面活荷载来源？",
+    "options": [
+      "A. 人群",
+      "B. 家具和用品",
+      "C. 使用中的设施",
+      "D. 梁柱自身重量"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第35页前三项属于楼面活荷载，梁柱为结构自重。"
+  },
+  {
+    "id": 301,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "挡土墙背离土体位移且土体达到极限状态，形成？",
+    "options": [
+      "A. 静止土压力",
+      "B. 主动土压力",
+      "C. 被动土压力",
+      "D. 静水压力"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第8页说明背离时压力减小并形成主动状态。"
+  },
+  {
+    "id": 302,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "挡土墙朝向墙后土体移动且土体达到极限状态，土压力如何变化？",
+    "options": [
+      "A. 减小成主动",
+      "B. 增大成被动",
+      "C. 始终为零",
+      "D. 与位移无关"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第9页给出被动状态方向及压力增大过程。"
+  },
+  {
+    "id": 303,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "静止土压力状态中挡土墙应满足？",
+    "options": [
+      "A. 背离土体移动",
+      "B. 朝向土体移动",
+      "C. 没有变形和位移",
+      "D. 已滑动破坏"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第7页定义墙体无变形、无位移。"
+  },
+  {
+    "id": 304,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "静止土压力系数K0计算式为？",
+    "options": [
+      "A. 1−sinφ′",
+      "B. 1+sinφ′",
+      "C. tan²(45°−φ/2)",
+      "D. tan²(45°+φ/2)"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第11页给出K0，后两式分别是主动与被动系数。"
+  },
+  {
+    "id": 305,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "朗肯理论在课件中的墙背和填土条件是？",
+    "options": [
+      "A. 墙背粗糙倾斜有超载",
+      "B. 墙背竖直光滑、填土水平无超载",
+      "C. 墙背水平填土倾斜",
+      "D. 任意墙背均适用"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第13页列出基本假设。"
+  },
+  {
+    "id": 306,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "无粘性土朗肯主动土压力系数Ka为？",
+    "options": [
+      "A. tan²(45°−φ/2)",
+      "B. tan²(45°+φ/2)",
+      "C. 1−sinφ′",
+      "D. 1+sinφ′"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第16页减号为Ka，第17页加号为Kp。"
+  },
+  {
+    "id": 307,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "粘性土主动土压力强度相对γzKa增加哪项？",
+    "options": [
+      "A. +2c√Ka",
+      "B. −2c√Ka",
+      "C. +2c√Kp",
+      "D. −γzKp"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第16页σa=γzKa−2c√Ka。"
+  },
+  {
+    "id": 308,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "粘性土被动土压力强度为？",
+    "options": [
+      "A. γzKa−2c√Ka",
+      "B. γzKp−2c√Kp",
+      "C. γzKp+2c√Kp",
+      "D. γz/Kp"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第17页被动压力的粘聚力项为正。"
+  },
+  {
+    "id": 309,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "静水压力作用于结构表面的方向是？",
+    "options": [
+      "A. 沿切向",
+      "B. 垂直表面",
+      "C. 始终向下",
+      "D. 始终顺流"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第19页说明沿接触面法线方向作用。"
+  },
+  {
+    "id": 310,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "波长、周期、波高属于？",
+    "options": [
+      "A. 波浪参数",
+      "B. 冻土三要素",
+      "C. 冰压力系数",
+      "D. 土压力系数"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第26页给出三个波浪参数。"
+  },
+  {
+    "id": 311,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "波在构筑物附近半个波长内破碎，称为？",
+    "options": [
+      "A. 立波",
+      "B. 远区破碎波",
+      "C. 近区破碎波",
+      "D. 面波"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第28页按距构筑物半个波长区分。"
+  },
+  {
+    "id": 312,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "小圆柱体波浪荷载由哪两部分组成？",
+    "options": [
+      "A. 静水压力与土压力",
+      "B. 阻力与惯性力",
+      "C. 冻胀力与冰压力",
+      "D. 浮力与风吸力"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第37页明确写F=阻力+惯性力。"
+  },
+  {
+    "id": 313,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "课件分类的小圆柱体对应？",
+    "options": [
+      "A. L/l>1",
+      "B. L/l≤0.2",
+      "C. 0.2\u003cL/l\u003c1",
+      "D. L/l=1"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第27页小圆柱体L/l≤0.2。"
+  },
+  {
+    "id": 314,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "冻结状态持续三年以上的冻土称为？",
+    "options": [
+      "A. 瞬时冻土",
+      "B. 季节冻土",
+      "C. 多年冻土",
+      "D. 季节融化层"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第42页给出三年界限。"
+  },
+  {
+    "id": 315,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "土冻胀三要素为？",
+    "options": [
+      "A. 水分、土质、负温度",
+      "B. 风速、吹程、水深",
+      "C. 冰厚、流速、桥宽",
+      "D. 重度、粘聚力、墙高"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第44页直接列出。"
+  },
+  {
+    "id": 316,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "法向冻胀力σn0=(h/H)E中H表示？",
+    "options": [
+      "A. 结构总高度",
+      "B. 冻结深度",
+      "C. 波高",
+      "D. 冰厚"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第49页h为冻胀量，H为冻结深度。"
+  },
+  {
+    "id": 317,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "细粒土水平冻胀力范围为？",
+    "options": [
+      "A. 10～30 kPa",
+      "B. 50～100 kPa",
+      "C. 100～150 kPa",
+      "D. 300～500 kPa"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第50页细粒土100～150，粗粒土50～100 kPa。"
+  },
+  {
+    "id": 318,
+    "chapter": "第3章 侧压力",
+    "type": "single",
+    "question": "动冰压力主要对应哪种作用？",
+    "options": [
+      "A. 冰层温度膨胀",
+      "B. 流冰撞击结构",
+      "C. 水位变化竖向力",
+      "D. 静止冰层自重"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第54页和末尾补充页以流冰冲击定义动冰压力。"
+  },
+  {
+    "id": 319,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "土压力大小和分布受哪些因素影响？",
+    "options": [
+      "A. 墙移动方向",
+      "B. 填土性质",
+      "C. 填土面形式",
+      "D. 地基变形"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第5页均有列举。"
+  },
+  {
+    "id": 320,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "土压力三种状态哪些表述正确？",
+    "options": [
+      "A. 静止状态无位移",
+      "B. 主动状态墙背离土体",
+      "C. 被动状态墙朝向土体",
+      "D. 主动状态压力持续增大"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第7—9页主动压力随背离移动而减小。"
+  },
+  {
+    "id": 321,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "朗肯理论基本假设包括？",
+    "options": [
+      "A. 弹性半空间土体",
+      "B. 不计施工因素",
+      "C. 墙背竖直光滑",
+      "D. 填土水平无超载"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第13页完整列出。"
+  },
+  {
+    "id": 322,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "水流经过结构表面时可能产生？",
+    "options": [
+      "A. 切应力",
+      "B. 正应力",
+      "C. 时段平均动压力",
+      "D. 脉动压力"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第20—21页依次讨论。"
+  },
+  {
+    "id": 323,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "波浪特性受哪些因素影响？",
+    "options": [
+      "A. 风速",
+      "B. 风持续时间",
+      "C. 水深",
+      "D. 吹程"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第26页列出四项。"
+  },
+  {
+    "id": 324,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "冻胀力按方向包括？",
+    "options": [
+      "A. 切向",
+      "B. 法向",
+      "C. 水平向",
+      "D. 波浪惯性力"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第47页列三类冻胀力。"
+  },
+  {
+    "id": 325,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "极限冰压力P=m·A·Ry·b·h直接含哪些因素？",
+    "options": [
+      "A. 形状系数m",
+      "B. 地区系数A",
+      "C. 冰抗压强度Ry",
+      "D. 结构宽度b"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第56页公式还包含冰厚h。"
+  },
+  {
+    "id": 326,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "按P=WV/(gT)，其余不变时哪些使撞击力增大？",
+    "options": [
+      "A. 重量增大",
+      "B. 速度增大",
+      "C. 撞击时间缩短",
+      "D. 撞击时间延长"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第61页P与W、V成正比，与T成反比。"
+  },
+  {
+    "id": 327,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "冻土与结构物的关系哪些正确？",
+    "options": [
+      "A. 季节冻土冬冻夏融",
+      "B. 冻胀可致开裂倾覆",
+      "C. 春融沉降可产生附加作用",
+      "D. 含水量越大冻胀越小"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第42—44页说明前三项，含水量增大通常加重冻胀。"
+  },
+  {
+    "id": 328,
+    "chapter": "第3章 侧压力",
+    "type": "multi",
+    "question": "静冰压力来源包括？",
+    "options": [
+      "A. 冰堆缓慢推移",
+      "B. 风和水流推动大冰层",
+      "C. 温度膨胀",
+      "D. 水位升降产生竖向力"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第54页列举四种情况。"
+  },
+  {
+    "id": 401,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "课件给出的风压与风速关系最接近？",
+    "options": [
+      "A. 风压与风速成正比",
+      "B. 风压与风速平方成正比",
+      "C. 成反比",
+      "D. 无关"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第16页w=ρv²/2，风速翻倍则风压四倍。"
+  },
+  {
+    "id": 402,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "基本风压的标准高度一般为？",
+    "options": [
+      "A. 5 m",
+      "B. 10 m",
+      "C. 30 m",
+      "D. 50 m"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第17页规定10 m。"
+  },
+  {
+    "id": 403,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "我国课件所述基本风速采用的平均时距？",
+    "options": [
+      "A. 瞬时",
+      "B. 10 s",
+      "C. 10 min",
+      "D. 24 h"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第17页采用10 min。"
+  },
+  {
+    "id": 404,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "基本风速采用的重现期为？",
+    "options": [
+      "A. 10年",
+      "B. 30年",
+      "C. 50年",
+      "D. 100年"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第18页给出50年；勿与10 min时距混淆。"
+  },
+  {
+    "id": 405,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "课件表中上海50年重现期基本风压为？",
+    "options": [
+      "A. 0.40",
+      "B. 0.50",
+      "C. 0.55",
+      "D. 0.60 kN/m²"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第20页上海50年为0.55 kN/m²，其他选项是不同城市或重现期。"
+  },
+  {
+    "id": 406,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "同一离地高度下地面更粗糙，平均风速通常？",
+    "options": [
+      "A. 更大",
+      "B. 更小",
+      "C. 完全不变",
+      "D. 等于梯度风速"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第31页说明粗糙度增大使同一高度平均风速减小。"
+  },
+  {
+    "id": 407,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "哪类地貌代表大城市中心等最粗糙地面？",
+    "options": [
+      "A. A类",
+      "B. B类",
+      "C. C类",
+      "D. D类"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": "解析：第25页按海面、空旷、城市、大城市中心依次A至D。"
+  },
+  {
+    "id": 408,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "D类地貌粗糙度指数α取？",
+    "options": [
+      "A. 0.12",
+      "B. 0.15",
+      "C. 0.22",
+      "D. 0.30"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": "解析：第52页四类依次为0.12、0.15、0.22、0.30。"
+  },
+  {
+    "id": 409,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "D类地貌风压高度变化系数截断高度为？",
+    "options": [
+      "A. 5 m",
+      "B. 10 m",
+      "C. 15 m",
+      "D. 30 m"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": "解析：第50—52页四类依次为5、10、15、30 m。"
+  },
+  {
+    "id": 410,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "公称风速平均时距缩短，其值通常？",
+    "options": [
+      "A. 增大",
+      "B. 减小",
+      "C. 变零",
+      "D. 不变"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第27页指出脉动风使短时距公称风速更大。"
+  },
+  {
+    "id": 411,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "平均风和脉动风分别主要产生？",
+    "options": [
+      "A. 均为静力",
+      "B. 平均静力、脉动动力",
+      "C. 平均动力、脉动静力",
+      "D. 均无效应"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第31页明确区分。"
+  },
+  {
+    "id": 412,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "脉动风振动的频率分布可用？",
+    "options": [
+      "A. 功率谱密度",
+      "B. 楼面活载折减系数",
+      "C. 土压力系数",
+      "D. 冰厚"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第33页定义功率谱密度描述频率特性。"
+  },
+  {
+    "id": 413,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "圆柱绕流横风向共振的关键条件是？",
+    "options": [
+      "A. 脱落频率接近横向自振频率",
+      "B. 高度系数为零",
+      "C. 风速为零",
+      "D. 构件质量相同"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第37—39页讨论旋涡脱落频率与结构频率接近。"
+  },
+  {
+    "id": 414,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "圆形截面亚临界范围Strouhal数St约为？",
+    "options": [
+      "A. 0.02",
+      "B. 0.2",
+      "C. 1.2",
+      "D. 2.0"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第38页为约0.2，跨临界约0.27～0.3。"
+  },
+  {
+    "id": 415,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "课件要求重点考虑顺风向脉动效应的房屋条件为？",
+    "options": [
+      "A. 高度>30 m且高宽比>1.5",
+      "B. 高度\u003c5 m",
+      "C. 所有房屋无条件考虑",
+      "D. 高度恰等于10 m"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第53页给出该条件。"
+  },
+  {
+    "id": 416,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "横风向荷载主导时顺风向静力荷载简化取？",
+    "options": [
+      "A. 0.2倍",
+      "B. 0.6倍",
+      "C. 1.0倍",
+      "D. 1.5倍"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第64页S=0.6SD+SL。"
+  },
+  {
+    "id": 417,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "课件100 m高建筑五段计算的底部剪力约为？",
+    "options": [
+      "A. 310 kN",
+      "B. 3101.55 kN",
+      "C. 1.849×10⁵ kN",
+      "D. 0.44 kN"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第79页原例题V=3101.55 kN；1.849×10⁵为弯矩数值，单位kN·m。"
+  },
+  {
+    "id": 418,
+    "chapter": "第4章 风荷载",
+    "type": "single",
+    "question": "烟囱原例题Re=8.63×10⁶，判断为？",
+    "options": [
+      "A. 亚临界不共振",
+      "B. 超临界不处理",
+      "C. 跨临界会横风向共振",
+      "D. 层流只计静风"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第81页原例题判断为跨临界且共振风速低于顶点风速。"
+  },
+  {
+    "id": 419,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "基本风压规定的条件有哪些？",
+    "options": [
+      "A. 10 m高度",
+      "B. 空旷平坦地貌",
+      "C. 我国10 min平均时距",
+      "D. 50年重现期"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第17—18页逐项列出。"
+  },
+  {
+    "id": 420,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "地面粗糙度增大伴有哪些趋势？",
+    "options": [
+      "A. α增大",
+      "B. 梯度风高度增大",
+      "C. 同一高度平均风速减小",
+      "D. 10 m风速必与A类相同"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第22—25、31页支持前三项。"
+  },
+  {
+    "id": 421,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "关于风力与风效应，哪些说法符合课件？",
+    "options": [
+      "A. 风压沿表面积分可得风力",
+      "B. 风力有三个分量",
+      "C. 位移速度加速度是风效应",
+      "D. 风速就是结构位移"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第29页区分风速、风压、风力和响应。"
+  },
+  {
+    "id": 422,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "横风向风振讨论涉及？",
+    "options": [
+      "A. 雷诺数",
+      "B. Strouhal数",
+      "C. 旋涡脱落",
+      "D. 横向自振频率"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第35—39页均有讨论。"
+  },
+  {
+    "id": 423,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "按课件定义，风致振动哪些说法正确？",
+    "options": [
+      "A. 驰振与负阻尼有关",
+      "B. 负阻尼超过正阻尼可加剧振动",
+      "C. 颤振涉及平移扭转耦合",
+      "D. 二者均为静止土压力"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第65页分别定义驰振与颤振。"
+  },
+  {
+    "id": 424,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "顺风向风效应的组成或计算量包括？",
+    "options": [
+      "A. 平均风效应",
+      "B. 脉动风效应",
+      "C. 风压高度变化系数",
+      "D. 风振系数"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第40、49、53页分别涉及。"
+  },
+  {
+    "id": 425,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "地貌与参数哪些配对正确？",
+    "options": [
+      "A. A：α0.12、HT300 m",
+      "B. B：α0.15、HT350 m",
+      "C. C：α0.22、HT450 m",
+      "D. D：α0.30、HT550 m"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第52页表格列出四组。"
+  },
+  {
+    "id": 426,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "风压高度系数截断高度哪些配对正确？",
+    "options": [
+      "A. A类5 m",
+      "B. B类10 m",
+      "C. C类15 m",
+      "D. D类30 m"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第50—52页列出；不要误认成梯度风高度。"
+  },
+  {
+    "id": 427,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "课件风荷载方向组合规则哪些正确？",
+    "options": [
+      "A. 顺风向主导时横风向不参与",
+      "B. 横风向主导时顺风向静力部分参与",
+      "C. 横风向主导可用S=0.6SD+SL",
+      "D. 始终直接加两方向峰值"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第64页分别给出两种主导情形。"
+  },
+  {
+    "id": 428,
+    "chapter": "第4章 风荷载",
+    "type": "multi",
+    "question": "100 m高建筑五段近似计算，哪些处理正确？",
+    "options": [
+      "A. 区段中点风压近似段平均",
+      "B. 汇总段力求底部剪力",
+      "C. 段力乘力臂求弯矩",
+      "D. 剪力弯矩单位相同"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第75—80页按分段风压求V、M，单位不同。"
+  },
+  {
+    "id": 501,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "课件主要讨论的构造地震成因是？",
+    "options": [
+      "A. 岩层应力累积断裂并释放能量",
+      "B. 屋面雪滑落",
+      "C. 水箱晃动",
+      "D. 风涡脱落"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第17—18页列地幔热对流、岩层变形、应力积累到断裂。"
+  },
+  {
+    "id": 502,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "震中是？",
+    "options": [
+      "A. 岩层断裂发震点",
+      "B. 震源正上方地面地点",
+      "C. 任意测站",
+      "D. 震源至测站距离"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第19页区分震源与震中。"
+  },
+  {
+    "id": 503,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "按课件震源深度分类，h=300 km属于？",
+    "options": [
+      "A. 浅源",
+      "B. 中源",
+      "C. 深源",
+      "D. 无法分类"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第19页中源为60\u003ch≤300 km，深源为h>300 km。"
+  },
+  {
+    "id": 504,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "一次地震的震级与各地烈度关系为？",
+    "options": [
+      "A. 多个震级一个烈度",
+      "B. 一个震级不同地点烈度可不同",
+      "C. 二者总相等",
+      "D. 震级只看建筑损坏"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第28页明确区分。"
+  },
+  {
+    "id": 505,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "震级增大1级，能量约变为原来？",
+    "options": [
+      "A. 2倍",
+      "B. 10倍",
+      "C. 31.6倍",
+      "D. 100倍"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第23页由lgE=11.8+1.5M得10^1.5≈31.6。"
+  },
+  {
+    "id": 506,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "P波质点振动方向与传播方向？",
+    "options": [
+      "A. 一致",
+      "B. 垂直",
+      "C. 45°",
+      "D. 无法判断"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第30页P波为压缩波；S波才垂直。"
+  },
+  {
+    "id": 507,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "课件列出的地震波中最快的是？",
+    "options": [
+      "A. P波",
+      "B. S波",
+      "C. R波",
+      "D. L波"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第32页速度比较P快、S较快、面波慢。"
+  },
+  {
+    "id": 508,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "地面运动三要素是？",
+    "options": [
+      "A. 重度粘聚力内摩擦角",
+      "B. 强度频谱强震时间",
+      "C. 风速风向时距",
+      "D. 波长波高吹程"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第36页列出三要素。"
+  },
+  {
+    "id": 509,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "单质点地震运动方程右端是？",
+    "options": [
+      "A. −m·地面加速度",
+      "B. +k·地面位移",
+      "C. 零",
+      "D. 风压"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第41页mẍ+cẋ+kx=−mẍg。"
+  },
+  {
+    "id": 510,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "给定地面运动下加速度反应谱Sa主要随？",
+    "options": [
+      "A. 结构周期及阻尼比",
+      "B. 土粘聚力内摩擦角",
+      "C. 雪深雪重度",
+      "D. 车道数"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第45页说明周期或频率、阻尼比影响Sa。"
+  },
+  {
+    "id": 511,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "动力系数β(T)定义为？",
+    "options": [
+      "A. Sa(T)除最大地面加速度",
+      "B. 最大地面加速度除g",
+      "C. 抗力均值除荷载均值",
+      "D. 阻尼除刚度"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第47页β=Sa/|ẍg|max，地震系数k=|ẍg|max/g。"
+  },
+  {
+    "id": 512,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "基本烈度对应50年超越概率与重现期约为？",
+    "options": [
+      "A. 63%与50年",
+      "B. 10%与475年",
+      "C. 2%～3%与1642～2475年",
+      "D. 100%与1年"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第48页给出基本烈度10%、475年；其他为小、大震水平。"
+  },
+  {
+    "id": 513,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "课件中的大震烈度相对基本烈度约为？",
+    "options": [
+      "A. 减1.5",
+      "B. 减1",
+      "C. 加1",
+      "D. 相等"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第48页小震减1.5，大震加1。"
+  },
+  {
+    "id": 514,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "场地土越软、覆盖层越厚，场地特征周期Tg通常？",
+    "options": [
+      "A. 增大",
+      "B. 减小",
+      "C. 恒零",
+      "D. 无关"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第38、50页说明。"
+  },
+  {
+    "id": 515,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "多层结构底部剪力法层数影响系数χ可近似取？",
+    "options": [
+      "A. 0.15",
+      "B. 0.50",
+      "C. 0.85",
+      "D. 1.50"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第58页n>1约0.75～0.90，可近似0.85。"
+  },
+  {
+    "id": 516,
+    "chapter": "第5章 地震作用",
+    "type": "single",
+    "question": "底部剪力法水平地震作用Fi的分配权重为？",
+    "options": [
+      "A. GiHi",
+      "B. Gi/Hi",
+      "C. 楼层编号",
+      "D. 截面面积"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第59页Fi=GiHi/ΣGjHj·FEk。"
+  },
+  {
+    "id": 517,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "地震术语哪些正确？",
+    "options": [
+      "A. 震源为发震点",
+      "B. 震中为其正上方地面点",
+      "C. 震源深度为震中至震源距离",
+      "D. 震中距为某地到震中距离"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第19页逐项定义。"
+  },
+  {
+    "id": 518,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "地震波类别配对哪些正确？",
+    "options": [
+      "A. P波为体波",
+      "B. S波为体波",
+      "C. R波为面波",
+      "D. L波为面波"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第29—32页给出。"
+  },
+  {
+    "id": 519,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "各波对应地面运动哪些正确？",
+    "options": [
+      "A. P波上下",
+      "B. S波前后左右",
+      "C. R波上下前后",
+      "D. L波左右"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第34页列出。"
+  },
+  {
+    "id": 520,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "单质点地震方程涉及？",
+    "options": [
+      "A. 惯性力及质量",
+      "B. 阻尼力及阻尼系数",
+      "C. 弹性力及刚度",
+      "D. 地面加速度输入"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第40—41页建方程。"
+  },
+  {
+    "id": 521,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "反应谱与地震作用哪些表述正确？",
+    "options": [
+      "A. Sa为最大加速度反应",
+      "B. k为最大地面加速度除g",
+      "C. α(T)=kβ(T)",
+      "D. F=mSa"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第44—50页依次定义。"
+  },
+  {
+    "id": 522,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "振型分解反应谱法哪些符合课件？",
+    "options": [
+      "A. 振型最大反应不同步",
+      "B. 可平方和开方组合",
+      "C. 一般低阶反应较大",
+      "D. 峰值必须直接相加"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第55页说明。"
+  },
+  {
+    "id": 523,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "底部剪力法基本假定包括？",
+    "options": [
+      "A. 第一振型主导",
+      "B. 基本近似忽略其他振型",
+      "C. 第一振型线性倒三角",
+      "D. 振型坐标与离地高度成正比"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第56页直接列出，第59页另有高阶影响调整。"
+  },
+  {
+    "id": 524,
+    "chapter": "第5章 地震作用",
+    "type": "multi",
+    "question": "地面运动频谱主要受哪些因素影响？",
+    "options": [
+      "A. 震中距",
+      "B. 场地土软弱程度",
+      "C. 覆盖层厚度",
+      "D. 屋面积雪角"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第38页以震中距和场地条件归纳。"
+  },
+  {
+    "id": 701,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "平稳二项模型中某时段荷载出现概率p，不出现概率q为？",
+    "options": [
+      "A. p²",
+      "B. 1−p",
+      "C. 1/p",
+      "D. T/p"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第6页q=1−p，为互补事件。"
+  },
+  {
+    "id": 702,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "设计基准期T分成r个等长时段、每段τ，则？",
+    "options": [
+      "A. r=T/τ",
+      "B. r=τ/T",
+      "C. r=T+τ",
+      "D. r=Tτ"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第5页r=T/τ。"
+  },
+  {
+    "id": 703,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "楼面活荷载模型τ=10年、T=50年，则r为？",
+    "options": [
+      "A. 1",
+      "B. 5",
+      "C. 10",
+      "D. 50"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第7页给出r=5。"
+  },
+  {
+    "id": 704,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "课件短时荷载的一般模型取值？",
+    "options": [
+      "A. τ=50年r=1",
+      "B. τ=10年r=5",
+      "C. τ=1年r=50",
+      "D. τ=1月r=1"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第7页短时荷载一般τ=1年、r=50。"
+  },
+  {
+    "id": 705,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "任意时点分布Fi(x)与时段分布Fτ(x)关系为？",
+    "options": [
+      "A. Fτ=1−p[1−Fi]",
+      "B. Fτ=p+Fi",
+      "C. Fτ=Fi/p",
+      "D. Fτ=1−Fi"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第8页考虑不出现与出现但不超过x两种情况。"
+  },
+  {
+    "id": 706,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "荷载标准值Qk的概率定义是？",
+    "options": [
+      "A. FT(Qk)=pk",
+      "B. Fi(Qk)=0",
+      "C. Qk恒为均值",
+      "D. Qk恒为最大实测值"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第10—11页按设计基准期最大值分布的分位定义。"
+  },
+  {
+    "id": 707,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "课件表中风荷载标准值概率分位pk为？",
+    "options": [
+      "A. 0.21",
+      "B. 0.36",
+      "C. 0.57",
+      "D. 0.92"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第11页风荷载为0.57。"
+  },
+  {
+    "id": 708,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "准永久值描述的可变荷载在设计基准期内？",
+    "options": [
+      "A. 只出现一瞬",
+      "B. 经常且持续较长",
+      "C. 必为永久荷载",
+      "D. 必为零"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第13页说明影响类似永久荷载。"
+  },
+  {
+    "id": 709,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "准永久值的超越时间比例μx一般取至少？",
+    "options": [
+      "A. 0.05",
+      "B. 0.21",
+      "C. 0.50",
+      "D. 1.50"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第13页μx=Tx/T，一般≥0.5。"
+  },
+  {
+    "id": 710,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "两种以上可变荷载共同作用考虑组合值的原因是？",
+    "options": [
+      "A. 同时达各自最大值概率小",
+      "B. 各作用恒零",
+      "C. 组合值必大于最大值之和",
+      "D. 效应不变"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第14页解释同时取最大值不现实。"
+  },
+  {
+    "id": 711,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "Turkstra组合规则主要局限为？",
+    "options": [
+      "A. 完全不能用",
+      "B. 可能遗漏更不利组合",
+      "C. 必穷举所有组合",
+      "D. 仅用于永久荷载"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第20页指出易用但可能遗漏。"
+  },
+  {
+    "id": 712,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "JCSS组合规则对n种荷载的组合数为？",
+    "options": [
+      "A. n",
+      "B. n²",
+      "C. 2^n−1",
+      "D. 2n+1"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第19页列出2^n−1。"
+  },
+  {
+    "id": 713,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "重要结构的结构重要性系数γ0为？",
+    "options": [
+      "A. 0.9",
+      "B. 1.0",
+      "C. 1.1",
+      "D. 1.5"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第21页重要、一般、次要分别1.1、1.0、0.9。"
+  },
+  {
+    "id": 714,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "设计使用年限100年的楼面及屋面活载调整系数为？",
+    "options": [
+      "A. 0.9",
+      "B. 1.0",
+      "C. 1.1",
+      "D. 1.5"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第23页5、50、100年依次0.9、1.0、1.1。"
+  },
+  {
+    "id": 715,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "single",
+    "question": "课件可变荷载效应分项系数γQi通常取？",
+    "options": [
+      "A. 0.6",
+      "B. 0.7",
+      "C. 1.3",
+      "D. 1.5"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": "解析：第24页γQi=1.5；0.6、0.7常为组合值系数。"
+  },
+  {
+    "id": 716,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "multi",
+    "question": "可变荷载代表值包括？",
+    "options": [
+      "A. 标准值",
+      "B. 准永久值",
+      "C. 频遇值",
+      "D. 组合值"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第10页完整列出。"
+  },
+  {
+    "id": 717,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "multi",
+    "question": "标准值分位pk配对哪些正确？",
+    "options": [
+      "A. 恒载0.21",
+      "B. 住宅楼面活载0.80",
+      "C. 办公楼活载0.92",
+      "D. 屋面雪载0.36"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第11页表格列出。"
+  },
+  {
+    "id": 718,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "multi",
+    "question": "荷载效应有哪些说法正确？",
+    "options": [
+      "A. 包括内力",
+      "B. 包括变形应变",
+      "C. 示例可写S=CP",
+      "D. 与荷载结构无关"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第15页定义并给荷载效应系数C。"
+  },
+  {
+    "id": 719,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "multi",
+    "question": "组合值系数哪些配对正确？",
+    "options": [
+      "A. 普通住宅楼面活载0.7",
+      "B. 书库档案库电梯机房0.9",
+      "C. 风荷载0.6",
+      "D. 雪荷载0.7"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第24页列出四项。"
+  },
+  {
+    "id": 720,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "multi",
+    "question": "永久作用不利或有利时分项系数哪些符合课件？",
+    "options": [
+      "A. 永久不利1.3",
+      "B. 永久有利≤1.0",
+      "C. 预应力不利1.3",
+      "D. 永久一律1.5"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第24页区分有利与不利；1.5为可变荷载。"
+  },
+  {
+    "id": 721,
+    "chapter": "第7章 荷载的统计分析",
+    "type": "multi",
+    "question": "基本组合设计值考虑哪些控制情形？",
+    "options": [
+      "A. 可变荷载效应控制",
+      "B. 永久荷载效应控制",
+      "C. 两情形取较大",
+      "D. 只计算首个可变荷载"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第22页给出两种控制情形并取较大。"
+  },
+  {
+    "id": 801,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "single",
+    "question": "抵抗荷载作用内力的能力称为？",
+    "options": [
+      "A. 承载力",
+      "B. 刚度",
+      "C. 频遇值",
+      "D. 重现期"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第3页承载力抵抗内力，刚度抵抗变形。"
+  },
+  {
+    "id": 802,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "single",
+    "question": "变形抗力要求主要针对？",
+    "options": [
+      "A. 整体结构和构件",
+      "B. 仅材料试件",
+      "C. 仅荷载标准值",
+      "D. 仅震源"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第4页说明。"
+  },
+  {
+    "id": 803,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "single",
+    "question": "影响抗力的主要不确定性不包括？",
+    "options": [
+      "A. 材料性能",
+      "B. 几何参数",
+      "C. 计算模式",
+      "D. 地震日期记录格式"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": "解析：第5页列Xm、Xa、Xp三类。"
+  },
+  {
+    "id": 804,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "single",
+    "question": "材料性能不确定性变量Xm为？",
+    "options": [
+      "A. fc/(k0fk)",
+      "B. ak/a",
+      "C. S/R",
+      "D. γzKa"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第6页定义，fc实际值、fk规范标准值。"
+  },
+  {
+    "id": 805,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "single",
+    "question": "几何参数不确定性变量Xa为？",
+    "options": [
+      "A. a/ak",
+      "B. ak/a",
+      "C. a+ak",
+      "D. a−ak"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第8页实测值a除标准值ak。"
+  },
+  {
+    "id": 806,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "single",
+    "question": "若抗力由若干随机变量的乘积构成，通常近似为？",
+    "options": [
+      "A. 对数正态",
+      "B. 均匀",
+      "C. 必为二项",
+      "D. 恒为零"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第14页通过lnY为对数和解释。"
+  },
+  {
+    "id": 807,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "single",
+    "question": "计算模式变量Xp描述？",
+    "options": [
+      "A. 公式抗力与实际抗力差异",
+      "B. 城市最大风速",
+      "C. 设计基准期",
+      "D. 雪滑移角"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第5页将计算模式列为抗力不确定性来源。"
+  },
+  {
+    "id": 808,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "multi",
+    "question": "课件列出的抗力层次包括？",
+    "options": [
+      "A. 整体结构",
+      "B. 构件",
+      "C. 构件截面",
+      "D. 截面各点"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第4页依次列出。"
+  },
+  {
+    "id": 809,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "multi",
+    "question": "材料性能不确定性可能源于？",
+    "options": [
+      "A. 材料品质",
+      "B. 制作工艺",
+      "C. 环境条件",
+      "D. 仅车道数变化"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第6页列前三项。"
+  },
+  {
+    "id": 810,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "multi",
+    "question": "几何参数不确定性哪些正确？",
+    "options": [
+      "A. 制作尺寸不完全准确",
+      "B. a为实测值",
+      "C. ak为标准或设计值",
+      "D. Xa=ak/a"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第8页Xa=a/ak，D颠倒。"
+  },
+  {
+    "id": 811,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "multi",
+    "question": "对Y=φ(X1,…,Xn)的统计近似包括？",
+    "options": [
+      "A. 输入均值代入φ求均值",
+      "B. 偏导数和输入方差求方差",
+      "C. 变异系数为标准差除均值",
+      "D. 方差永为零"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第13页给出上述近似。"
+  },
+  {
+    "id": 812,
+    "chapter": "第8章 结构抗力的统计分析",
+    "type": "multi",
+    "question": "材料变量Xm=fc/(k0fk)哪些对应正确？",
+    "options": [
+      "A. fc实际值",
+      "B. fk规范标准值",
+      "C. k0反映实际与实验值差异",
+      "D. Xm为几何实测除设计"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第6页解释符号，D属于几何变量。"
+  },
+  {
+    "id": 901,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "偶然事件后仍保持必要整体稳定性主要属于？",
+    "options": [
+      "A. 安全性",
+      "B. 适用性",
+      "C. 外观",
+      "D. 荷载代表值"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：本部分第1页将其归入安全性。"
+  },
+  {
+    "id": 902,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "Z=R−S，Z\u003c0判为？",
+    "options": [
+      "A. 可靠",
+      "B. 失效",
+      "C. 恰处极限状态",
+      "D. 无法判断"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第2页Z>0可靠、Z\u003c0失效、Z=0极限。"
+  },
+  {
+    "id": 903,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "结构极限状态方程为？",
+    "options": [
+      "A. R+S=0",
+      "B. Z=R−S=0",
+      "C. R/S=0",
+      "D. pf=1"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第2页抗力与效应相等为边界。"
+  },
+  {
+    "id": 904,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "哪种情况属于承载能力极限状态？",
+    "options": [
+      "A. 外观变形",
+      "B. 使用裂缝",
+      "C. 强度被超过而破坏",
+      "D. 轻微振动"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第4页把强度破坏列为承载极限状态。"
+  },
+  {
+    "id": 905,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "哪项更符合正常使用极限状态？",
+    "options": [
+      "A. 整体倾覆",
+      "B. 构件失稳",
+      "C. 裂缝影响使用",
+      "D. 成为机动体系"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第5页列变形、裂缝、振动等。"
+  },
+  {
+    "id": 906,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "定义结构可靠度必须同时限定？",
+    "options": [
+      "A. 规定时间与条件",
+      "B. 仅建筑高度",
+      "C. 仅材料",
+      "D. 仅荷载方向"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第6页定义为规定时间、条件下完成预定功能的概率。"
+  },
+  {
+    "id": 907,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "规定条件相同，时间变长时可靠度通常？",
+    "options": [
+      "A. 降低",
+      "B. 提高",
+      "C. 恒为1",
+      "D. 无关"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第6页指出规定时间越长可靠度越低。"
+  },
+  {
+    "id": 908,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "失效概率pf与可靠概率ps关系为？",
+    "options": [
+      "A. ps+pf=1",
+      "B. ps=pf",
+      "C. ps·pf=1",
+      "D. ps−pf=1"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第7页互补事件。"
+  },
+  {
+    "id": 909,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "R、S独立正态时可靠指标β为？",
+    "options": [
+      "A. (μR−μS)/√(σR²+σS²)",
+      "B. (μR+μS)/(σR+σS)",
+      "C. σR/μR",
+      "D. pf/ps"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第9—10页由Z均值及标准差得到。"
+  },
+  {
+    "id": 910,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "正态条件下失效概率与β关系为？",
+    "options": [
+      "A. pf=Φ(−β)",
+      "B. pf=β",
+      "C. pf=1+β",
+      "D. pf=Φ(β)+1"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第10页给出标准正态分布函数关系。"
+  },
+  {
+    "id": 911,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "β增大时失效概率pf将？",
+    "options": [
+      "A. 增大",
+      "B. 减小",
+      "C. 恒0.5",
+      "D. 等于β"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第11页表与pf=Φ(−β)一致。"
+  },
+  {
+    "id": 912,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "中心点法处理非线性功能函数的近似是？",
+    "options": [
+      "A. 均值点展开取线性项",
+      "B. 所有变量置零",
+      "C. 抗力固定",
+      "D. 仅最大荷载"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第12—15页在均值点一阶线性化。"
+  },
+  {
+    "id": 913,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "验算点法相比中心点法的改进是？",
+    "options": [
+      "A. 在极限状态面验算点作切平面",
+      "B. 永远原点线性化",
+      "C. 取消概率",
+      "D. 固定pf为零"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第18页指出可减小中心点线性化误差。"
+  },
+  {
+    "id": 914,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "R、S相关时Z=R−S的方差中包含？",
+    "options": [
+      "A. −2ρRSσRσS",
+      "B. 仅+2ρRSσRσS",
+      "C. −μRμS",
+      "D. +β²"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第25页σZ²=σR²+σS²−2ρRSσRσS。"
+  },
+  {
+    "id": 915,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "single",
+    "question": "静定结构串联系统失效模型为？",
+    "options": [
+      "A. 任一关键元件失效可致体系失效",
+      "B. 全部必须同时失效",
+      "C. 元件失效不影响",
+      "D. 只考虑刚度"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第27页以静定桁架为例。"
+  },
+  {
+    "id": 916,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "课件列出的结构基本功能包括？",
+    "options": [
+      "A. 承受施工使用作用",
+      "B. 正常使用工作性能",
+      "C. 维护下耐久",
+      "D. 偶然事件后稳定"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第1页列四项。"
+  },
+  {
+    "id": 917,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "承载能力极限状态包括？",
+    "options": [
+      "A. 整体失去平衡",
+      "B. 强度破坏",
+      "C. 成为机动体系",
+      "D. 构件失稳"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第4页逐项列出。"
+  },
+  {
+    "id": 918,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "正常使用极限状态问题包括？",
+    "options": [
+      "A. 影响使用的变形",
+      "B. 裂缝",
+      "C. 振动",
+      "D. 整体成为机动体系"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第5页前三项，D为承载能力问题。"
+  },
+  {
+    "id": 919,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "R、S独立正态时哪些成立？",
+    "options": [
+      "A. μZ=μR−μS",
+      "B. σZ=√(σR²+σS²)",
+      "C. β=μZ/σZ",
+      "D. pf=Φ(−β)"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第9—10页给出。"
+  },
+  {
+    "id": 920,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "中心点法与验算点法哪些说法正确？",
+    "options": [
+      "A. 中心点法只用均值方差方便",
+      "B. 非线性均值点线性化有误差",
+      "C. 验算点法在极限面寻找线性化点",
+      "D. 均把变量当常数"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第12、18页讨论两法区别。"
+  },
+  {
+    "id": 921,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "体系可靠度计算复杂涉及？",
+    "options": [
+      "A. 构件失效相关",
+      "B. 构件抗力相关",
+      "C. 不同失效形式相关",
+      "D. 失效形态不唯一"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第30页逐项指出。"
+  },
+  {
+    "id": 922,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "独立元件串联系统哪些关系正确？",
+    "options": [
+      "A. pf=1−∏(1−pfi)",
+      "B. 任一元件失效可致系统失效",
+      "C. 系统可靠度不大于必要元件",
+      "D. pf=∏pfi"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第31页串联公式；D是独立并联系统。"
+  },
+  {
+    "id": 923,
+    "chapter": "第9章 结构可靠度分析",
+    "type": "multi",
+    "question": "独立元件并联系统哪些关系正确？",
+    "options": [
+      "A. pf=∏pfi",
+      "B. 全部失效才系统失效",
+      "C. 系统可靠度不小于单元件",
+      "D. pf=1−∏(1−pfi)"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第33—34页并联公式；D为串联公式。"
+  },
+  {
+    "id": 1001,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "随机性下R≥S应如何表述？",
+    "options": [
+      "A. 一定概率意义下满足",
+      "B. 所有随机结果绝对满足",
+      "C. 仅R均值为零",
+      "D. 无需检验"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第1页写P{R≥S}=ps，无法保证全部实现绝对满足。"
+  },
+  {
+    "id": 1002,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "目标可靠度确定需要平衡？",
+    "options": [
+      "A. 经济与安全",
+      "B. 风速与雪深",
+      "C. 波长与冰厚",
+      "D. 震中距与烈度名称"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第1页指出可靠度提高通常伴成本提高。"
+  },
+  {
+    "id": 1003,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "目标可靠度影响因素不包括？",
+    "options": [
+      "A. 公众心理",
+      "B. 结构重要性",
+      "C. 破坏性质",
+      "D. 课件文件名长度"
+    ],
+    "answer": [
+      3
+    ],
+    "explanation": "解析：第2页还包括社会经济承受力。"
+  },
+  {
+    "id": 1004,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "概率可靠度直接设计法主要特点？",
+    "options": [
+      "A. 直接基于可靠度分析",
+      "B. 只看经验尺寸",
+      "C. 禁止算失效概率",
+      "D. 仅单个确定荷载"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第6—7页定义直接设计法。"
+  },
+  {
+    "id": 1005,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "可靠度间接设计法目标是？",
+    "options": [
+      "A. 实用表达式使可靠度接近目标",
+      "B. 分项系数为零",
+      "C. 不考虑变异性",
+      "D. 同一造价"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第8页说明间接设计法的用途。"
+  },
+  {
+    "id": 1006,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "k0μS≤μR中k0代表？",
+    "options": [
+      "A. 安全系数",
+      "B. 风压高度系数",
+      "C. 土压力系数",
+      "D. 设计年限"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第9页标注k0为安全系数。"
+  },
+  {
+    "id": 1007,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "分项系数式相比单一系数法的优点？",
+    "options": [
+      "A. 不同荷载可取不同分项系数",
+      "B. 所有荷载同一系数",
+      "C. 消除抗力不确定性",
+      "D. 不判断性能"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第9页列出考虑不同变异性。"
+  },
+  {
+    "id": 1008,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "不同荷载变量比重改变时，严格按验算点确定的分项系数会？",
+    "options": [
+      "A. 可能不同",
+      "B. 必然相同",
+      "C. 全部为零",
+      "D. 只取决于页数"
+    ],
+    "answer": [
+      0
+    ],
+    "explanation": "解析：第10页强调比重、相关性、分布类型均有影响。"
+  },
+  {
+    "id": 1009,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "原例题1.3×20+1.5×15+1.5×0.7×5的基本组合V为？",
+    "options": [
+      "A. 42.50 kN",
+      "B. 53.75 kN",
+      "C. 59.12 kN",
+      "D. 75.00 kN"
+    ],
+    "answer": [
+      1
+    ],
+    "explanation": "解析：第12页得53.75 kN；59.12 kN是再乘γ0。"
+  },
+  {
+    "id": 1010,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "single",
+    "question": "承上题V=53.75 kN，γ0=1.1时设计值约为？",
+    "options": [
+      "A. 48.86 kN",
+      "B. 53.75 kN",
+      "C. 59.12 kN",
+      "D. 80.63 kN"
+    ],
+    "answer": [
+      2
+    ],
+    "explanation": "解析：第12页1.1×53.75≈59.12 kN。"
+  },
+  {
+    "id": 1011,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "multi",
+    "question": "目标可靠度考虑因素包括？",
+    "options": [
+      "A. 公众心理",
+      "B. 结构重要性",
+      "C. 破坏性质",
+      "D. 社会经济承受力"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第2页逐项列出。"
+  },
+  {
+    "id": 1012,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "multi",
+    "question": "直接与间接设计法哪些正确？",
+    "options": [
+      "A. 直接基于可靠度分析",
+      "B. 间接用实用表达式",
+      "C. 重要工程可用直接法",
+      "D. 大量一般工程常用间接法"
+    ],
+    "answer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "解析：第6—8页说明。"
+  },
+  {
+    "id": 1013,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "multi",
+    "question": "分项系数设计式哪些说法符合课件？",
+    "options": [
+      "A. 不同荷载不同系数",
+      "B. 抗力有分项系数",
+      "C. 荷载相对比重可影响系数",
+      "D. 分布类型毫无影响"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第9—10页列出影响因素。"
+  },
+  {
+    "id": 1014,
+    "chapter": "第10章 结构概率可靠度设计",
+    "type": "multi",
+    "question": "楼面和屋面活荷载设计使用年限调整系数配对正确的有？",
+    "options": [
+      "A. 5年0.9",
+      "B. 50年1.0",
+      "C. 100年1.1",
+      "D. 100年0.5"
+    ],
+    "answer": [
+      0,
+      1,
+      2
+    ],
+    "explanation": "解析：第11页列出0.9、1.0、1.1。"
+  }
+];
+
+    const KEY = "loads-structure-quiz-v1";
+    const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+    const ROUND_SIZES = ["10","20","30","50","all"];
+    const $ = id => document.getElementById(id);
+    const ids = new Map(questionBank.map(q => [String(q.id), q]));
+    const chapters = [...new Set(questionBank.map(q => q.chapter))];
+    function readSaved() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+    const saved = readSaved();
+    const state = {
+      wrongIds: Array.isArray(saved.wrongIds) ? [...new Set(saved.wrongIds.map(String))].filter(id => ids.has(id)) : [],
+      completedIds: Array.isArray(saved.completedIds) ? [...new Set(saved.completedIds.map(String))].filter(id => ids.has(id)) : [],
+      correctAt: Object.fromEntries(Object.entries(saved.correctAt || {}).filter(([id,time]) => ids.has(id) && Number.isFinite(time) && time > 0 && time <= Date.now())),
+      statsById: Object.fromEntries(Object.entries(saved.statsById || {}).filter(([id,value]) => ids.has(id) && value && typeof value === "object" && Number.isInteger(value.attempts) && value.attempts >= 0 && Number.isInteger(value.correct) && value.correct >= 0 && value.correct <= value.attempts)),
+      session: saved.session || null
+    };
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn("进度保存失败",e); } }
+    function shuffle(items) {
+      const out = [...items];
+      for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i],out[j]] = [out[j],out[i]]; }
+      return out;
+    }
+    function available(mode, chapter, applyCooldown = true) {
+      return questionBank.filter(q => {
+        const id = String(q.id);
+        if (mode === "chapter" && q.chapter !== chapter) return false;
+        if (mode === "wrong" && !state.wrongIds.includes(id)) return false;
+        return !applyCooldown || !state.correctAt[id] || Date.now() - state.correctAt[id] >= COOLDOWN_MS;
+      });
+    }
+    function roundLimit(size) { return size === "all" ? Infinity : Number(size); }
+    function orderCandidates(questions, mode) {
+      const fresh = questions.filter(q => !state.completedIds.includes(String(q.id)));
+      const practiced = questions.filter(q => state.completedIds.includes(String(q.id)));
+      const arrange = mode === "chapter" ? items => items : shuffle;
+      return [...arrange(fresh),...arrange(practiced)].map(q => String(q.id));
+    }
+    function newSession(mode, chapter, roundSize = $("roundSize").value) {
+      const size = ROUND_SIZES.includes(roundSize) ? roundSize : "20";
+      const order = orderCandidates(available(mode, chapter), mode).slice(0,roundLimit(size));
+      state.session = { mode, chapter, roundSize:size, order, index:0, selected:[], answered:false, lastCorrect:null, results:[] };
+      save(); render();
+    }
+    function current() { return ids.get(state.session?.order?.[state.session.index]); }
+    function restore() {
+      const s = state.session;
+      if (!s || !["all","chapter","wrong"].includes(s.mode) || (s.mode === "chapter" && !chapters.includes(s.chapter)) || !Array.isArray(s.order) || !Number.isInteger(s.index) || s.index < 0) {
+        newSession("all",chapters[0] || "","20"); return;
+      }
+      if (!ROUND_SIZES.includes(s.roundSize)) { newSession(s.mode,s.chapter,"20"); return; }
+      if (!Array.isArray(s.results)) { newSession(s.mode,s.chapter,s.roundSize); return; }
+      s.selected = Array.isArray(s.selected) ? s.selected.filter(Number.isInteger) : [];
+      s.answered = s.answered === true;
+      // 添加新题后继续当前进度，并将新题排入本轮末尾。
+      // 保留当前轮已抽到的题和已判题界面；只将新增且已到期的题加入末尾。
+      const possible = available(s.mode,s.chapter,false).map(q => String(q.id));
+      const possibleSet = new Set(possible);
+      s.order = [...new Set(s.order.map(String))].filter(id => possibleSet.has(id));
+      const existing = new Set(s.order);
+      const added = orderCandidates(available(s.mode,s.chapter).filter(q => !existing.has(String(q.id))),s.mode);
+      s.order.push(...added.slice(0,Math.max(0,roundLimit(s.roundSize)-s.order.length)));
+      s.index = Math.min(s.index,s.order.length);
+      if (s.index === s.order.length) { s.selected = []; s.answered = false; s.lastCorrect = null; }
+      save(); render();
+    }
+    function render() {
+      const s = state.session, q = current(), area = $("questionArea"), total = s.order.length;
+      $("mode").value = s.mode;
+      $("roundSize").value = s.roundSize;
+      $("chapterField").hidden = s.mode !== "chapter";
+      if (chapters.includes(s.chapter)) $("chapter").value = s.chapter;
+      $("status").textContent = `本轮 ${total ? Math.min(s.index + 1,total) : 0}/${total} 题 · 已做 ${state.completedIds.length} 题 · 错题本 ${state.wrongIds.length} 题`;
+      area.replaceChildren(); renderChapterStats();
+      $("submit").hidden = $("review").hidden = $("next").hidden = true;
+      if (!q) {
+        const message = document.createElement("div"); message.className = "empty";
+        message.textContent = total ? "本轮已完成。点击“抽取新一轮”继续。" : available(s.mode,s.chapter,false).length ? "当前题目均在答对后的 24 小时间隔内，可稍后再练或重置进度。" : s.mode === "wrong" ? "错题本为空。" : "当前模式没有题目。";
+        area.append(message);
+        if (total && s.index >= total) {
+          const right = s.results.filter(item => item.correct).length;
+          const summary = document.createElement("div"); summary.className = "result";
+          summary.textContent = `本轮答对 ${right}/${s.results.length} 题 · 正确率 ${s.results.length ? Math.round(right / s.results.length * 100) : 0}%`;
+          area.append(summary);
+        }
+        return;
+      }
+      const meta = document.createElement("div"); meta.className = "meta"; meta.textContent = `${q.chapter} · ${q.type === "multi" ? "多选题" : "单选题"} · ${q.id}`;
+      const prompt = document.createElement("div"); prompt.className = "prompt"; prompt.textContent = q.question;
+      const options = document.createElement("div"); options.className = "options";
+      q.options.forEach((value,index) => {
+        const option = document.createElement("button"); option.type = "button"; option.className = "option";
+        option.textContent = value; option.disabled = s.answered; option.setAttribute("aria-pressed",String(s.selected.includes(index)));
+        if (s.selected.includes(index)) option.classList.add("selected");
+        if (s.answered && q.answer.includes(index)) option.classList.add("correct");
+        if (s.answered && s.selected.includes(index) && !q.answer.includes(index)) option.classList.add("incorrect");
+        option.addEventListener("click",() => choose(index)); options.append(option);
+      });
+      area.append(meta,prompt,options);
+      if (!s.answered && q.type === "multi") {
+        const hint = document.createElement("p"); hint.className = "hint"; hint.textContent = "可选多个选项，选好后提交答案。"; area.append(hint);
+        $("submit").hidden = false; $("submit").disabled = s.selected.length === 0;
+      }
+      if (s.answered) {
+        const result = document.createElement("div"); result.className = "result" + (s.lastCorrect ? "" : " wrong"); result.textContent = s.lastCorrect ? "回答正确" : "回答错误";
+        area.append(result); $("review").hidden = $("next").hidden = false;
+      }
+    }
+    function chapterSummary() {
+      return chapters.map(chapter => {
+        const entries = questionBank.filter(q => q.chapter === chapter).map(q => state.statsById[String(q.id)]).filter(Boolean);
+        return { chapter, attempts:entries.reduce((sum,item) => sum + item.attempts,0), correct:entries.reduce((sum,item) => sum + item.correct,0) };
+      });
+    }
+    function renderChapterStats() {
+      const target = $("chapterStats"); target.replaceChildren();
+      const hint = document.createElement("p"); hint.className = "muted"; hint.textContent = "按每次作答计算；旧版作答未记录对错，不计入此表。"; target.append(hint);
+      const table = document.createElement("table"); table.className = "stats-table";
+      const head = document.createElement("thead"), headRow = document.createElement("tr");
+      ["章节","作答次数","正确率"].forEach(label => { const th = document.createElement("th"); th.textContent = label; headRow.append(th); });
+      head.append(headRow); table.append(head);
+      const body = document.createElement("tbody");
+      chapterSummary().forEach(item => {
+        const row = document.createElement("tr");
+        [item.chapter,String(item.attempts),item.attempts ? `${Math.round(item.correct / item.attempts * 100)}%` : "—"].forEach(value => { const cell = document.createElement("td"); cell.textContent = value; row.append(cell); });
+        body.append(row);
+      });
+      table.append(body); target.append(table);
+    }
+    function choose(index) {
+      const s = state.session, q = current(); if (!q || s.answered) return;
+      if (q.type === "single") { s.selected = [index]; judge(); return; }
+      s.selected = s.selected.includes(index) ? s.selected.filter(i => i !== index) : [...s.selected,index]; save(); render();
+    }
+    function judge() {
+      const s = state.session, q = current(); if (!q || s.answered || !s.selected.length) return;
+      const a = [...q.answer].sort((x,y) => x-y), b = [...s.selected].sort((x,y) => x-y);
+      s.lastCorrect = a.length === b.length && a.every((v,i) => v === b[i]); s.answered = true;
+      const id = String(q.id); if (!state.completedIds.includes(id)) state.completedIds.push(id);
+      const prior = state.statsById[id] || { attempts:0, correct:0, wrong:0 };
+      prior.attempts++; if (s.lastCorrect) prior.correct++; else { prior.wrong++; prior.lastWrongSelected = [...s.selected]; prior.lastWrongAt = Date.now(); }
+      prior.lastAt = Date.now(); state.statsById[id] = prior;
+      s.results.push({ id, correct:s.lastCorrect, selected:[...s.selected], at:Date.now() });
+      if (s.lastCorrect) state.correctAt[id] = Date.now();
+      else { delete state.correctAt[id]; if (!state.wrongIds.includes(id)) state.wrongIds.push(id); }
+      save(); render(); showExplanation();
+    }
+    function showExplanation() {
+      const s = state.session, q = current(); if (!q || !s.answered) return;
+      $("dialogTitle").textContent = s.lastCorrect ? "回答正确" : "回答错误";
+      $("dialogTitle").className = s.lastCorrect ? "" : "wrong";
+      $("dialogAnswer").textContent = "正确答案：" + q.answer.map(i => String.fromCharCode(65+i)).join("、");
+      $("dialogExplanation").textContent = q.explanation || "暂无解析。";
+      $("dialogNext").textContent = s.index + 1 < s.order.length ? "下一题" : "完成本轮";
+      if (!$("dialog").open) $("dialog").showModal();
+    }
+    function next() {
+      if ($("dialog").open) $("dialog").close();
+      const s = state.session; if (!s.answered) return;
+      s.index++; s.selected = []; s.answered = false; s.lastCorrect = null; save(); render();
+    }
+    chapters.forEach(chapter => { const option = document.createElement("option"); option.value = chapter; option.textContent = chapter; $("chapter").append(option); });
+    $("mode").addEventListener("change",() => newSession($("mode").value,$("chapter").value));
+    $("chapter").addEventListener("change",() => { if ($("mode").value === "chapter") newSession("chapter",$("chapter").value); });
+    $("roundSize").addEventListener("change",() => newSession($("mode").value,$("chapter").value,$("roundSize").value));
+    $("restart").addEventListener("click",() => newSession($("mode").value,$("chapter").value));
+    $("submit").addEventListener("click",judge);
+    $("next").addEventListener("click",next);
+    $("review").addEventListener("click",showExplanation);
+    $("closeDialog").addEventListener("click",() => $("dialog").close());
+    $("dialogNext").addEventListener("click",next);
+    $("exportReview").addEventListener("click",() => {
+      const report = {
+        subject:"荷载与结构设计", exportedAt:new Date().toISOString(),
+        note:"章节统计只包含新增记录后的作答；错题本可能包含旧版记录。",
+        chapters:chapterSummary().map(item => ({ ...item, accuracy:item.attempts ? item.correct / item.attempts : null })),
+        wrongQuestions:state.wrongIds.map(id => {
+          const q = ids.get(id), stat = state.statsById[id];
+          return { id:q.id, chapter:q.chapter, type:q.type, question:q.question, options:q.options,
+            answer:q.answer, explanation:q.explanation, wrongCount:stat?.wrong ?? null,
+            lastWrongSelected:stat?.lastWrongSelected ?? null, lastWrongAt:stat?.lastWrongAt ?? null };
+        })
+      };
+      const blob = new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
+      const url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url; link.download = `荷载与结构设计_复盘_${new Date().toISOString().slice(0,10)}.json`;
+      document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000);
+    });
+    $("clearWrong").addEventListener("click",() => {
+      if (!state.wrongIds.length || !confirm("确定清空错题本吗？")) return;
+      state.wrongIds = [];
+      if (state.session.mode === "wrong") newSession("wrong",state.session.chapter); else { save(); render(); }
+    });
+    $("resetProgress").addEventListener("click",() => {
+      if (!confirm("确定重置刷题进度吗？答对间隔也会清除，错题本会保留。")) return;
+      state.completedIds = []; state.correctAt = {}; state.statsById = {}; newSession($("mode").value,$("chapter").value);
+    });
+    restore();
+  </script>
+</body>
+</html>
